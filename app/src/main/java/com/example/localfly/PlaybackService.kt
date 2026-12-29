@@ -342,7 +342,11 @@ class PlaybackService : MediaSessionService() {
                     if (endOfAudio < 30_000L || endOfAudio < ref - MAX_END_TRIM_MS - 5000L) return@withContext
                 }
                 trimStartMs = range.first
-                trimEndMs = range.second
+                // No recortar automáticamente el final: el análisis de amplitud de un archivo
+                // puede confundir un pasaje suave o una cola silenciosa con el final real.
+                // Ese ticker llamaba a next() y podía interrumpir una canción antes de tiempo.
+                // Se conserva únicamente el recorte inicial, que no puede cerrar la pista.
+                trimEndMs = 0L
                 // Saltar el silencio inicial solo si la canción acaba de empezar.
                 if (trimStartMs > 0 && (player?.currentPosition ?: 0L) < 1500L) {
                     player?.seekTo(trimStartMs)
@@ -786,6 +790,9 @@ class PlaybackService : MediaSessionService() {
         if (!crossfadeEnabled) return
         val p = player ?: return
         if (!p.isPlaying) return
+        // El fundido de salida solo tiene sentido si existe una siguiente pista cargada.
+        // Evita silenciar la última canción cuando la cola no pudo precargarse.
+        if (!p.hasNextMediaItem()) return
         val duration = p.duration
         if (duration <= 0) return
         val remaining = duration - p.currentPosition
