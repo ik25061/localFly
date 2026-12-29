@@ -466,7 +466,13 @@ class MainActivity : AppCompatActivity() {
                 lifecycleScope.launch { checkServerReachabilityNow() }
             }
             override fun onLost(network: Network) {
-                setServerOnline(false)
+                // Android puede emitir onLost al cambiar de Wi-Fi a datos móviles
+                // aunque otra red ya esté disponible. No declarar offline a ciegas:
+                // volver a comprobar el endpoint configurado antes de cambiar la cola.
+                lifecycleScope.launch {
+                    delay(1000)
+                    checkServerReachabilityNow()
+                }
             }
         }
         connectivityManager.registerNetworkCallback(request, networkCallback!!)
