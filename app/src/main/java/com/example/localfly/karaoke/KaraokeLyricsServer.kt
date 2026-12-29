@@ -638,7 +638,15 @@ class KaraokeLyricsServer(private val port: Int = 8099) {
         origin: String? = null
     ) {
         val bytes = body.toByteArray(Charsets.UTF_8)
-        val status = if (code == 200) "200 OK" else "404 Not Found"
+        // Mantener el código HTTP solicitado por el handler: el proxy necesita
+        // devolver 502 cuando el upstream falla, no convertirlo silenciosamente en 404.
+        val reason = when (code) {
+            200 -> "OK"
+            404 -> "Not Found"
+            502 -> "Bad Gateway"
+            else -> "Error"
+        }
+        val status = "$code $reason"
         val header = "HTTP/1.1 $status\r\n" +
             "Content-Type: $contentType\r\n" +
             "Content-Length: ${bytes.size}\r\n" +
